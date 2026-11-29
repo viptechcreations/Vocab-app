@@ -9,11 +9,10 @@
   <meta name="apple-mobile-web-app-title" content="Vocab Master" />
   <title>Vocab Master - Offline & Auto Pack Vocabulary App</title>
 
-  <!-- Single-File Built-in PWA Manifest & Icon (No extra files needed) -->
-    <link rel="manifest" href="./manifest.json" />
+  <!-- Proper PWA Manifest & Icons -->
+  <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./icon-512.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
-
 
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@500;600;700&display=swap" rel="stylesheet">
@@ -25,6 +24,7 @@
       background-color: #f8fafc;
       color: #0f172a;
       -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-x: none;
     }
     .perspective-1000 { perspective: 1200px; }
     .transform-style-3d {
@@ -37,6 +37,10 @@
     }
     .rotate-y-180 { transform: rotateY(180deg); }
     .flipped { transform: rotateY(180deg); }
+    #swipeCardWrapper {
+      touch-action: pan-y;
+      will-change: transform, opacity;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col bg-slate-50">
@@ -112,13 +116,11 @@
       </div>
 
       <div class="flex items-center gap-2">
-        <!-- Install App Button (Auto-hides when already installed) -->
         <button id="installAppBtn" onclick="installPWA()" class="hidden px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition">
           <i class="fa-solid fa-download"></i>
           <span>Install</span>
         </button>
 
-        <!-- Offline Badge -->
         <span id="offlineStatusPill" class="hidden px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-800 border border-amber-300">
           <i class="fa-solid fa-plane-up mr-1"></i>Offline
         </span>
@@ -207,90 +209,138 @@
         </div>
       </div>
 
-      <!-- SUBVIEW 1: FLASHCARDS -->
-      <div id="flashcardMode" class="max-w-xl mx-auto space-y-4">
-        <div class="flex items-center justify-between text-xs font-semibold text-slate-600 px-1">
-          <span id="cardCounterText">Word 1 of 25</span>
-          <span class="text-slate-400">Tap card to flip</span>
-        </div>
-        <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
-          <div id="cardStepBar" class="h-full bg-indigo-600 transition-all duration-300" style="width: 4%"></div>
-        </div>
+      <!-- SUBVIEW 1: SWIPEABLE 3D FLASHCARDS + AUTO-REVISION LOOP -->
+      <div id="flashcardMode" class="max-w-xl mx-auto space-y-3.5 overflow-hidden">
 
-        <div class="perspective-1000 w-full h-[380px] sm:h-[410px] cursor-pointer select-none" onclick="flipCurrentCard()">
-          <div id="flashcardInner" class="relative w-full h-full transform-style-3d">
+        <!-- Active Deck View -->
+        <div id="flashcardActiveArea" class="space-y-3.5">
+          <div class="flex items-center justify-between text-xs font-semibold text-slate-600 px-1">
+            <div class="flex items-center gap-2">
+              <span id="cardCounterText">Word 1 of 25</span>
+              <span id="revisionRoundBadge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-300">
+                <i class="fa-solid fa-rotate mr-0.5"></i> Revision Loop
+              </span>
+            </div>
+            <span id="revisionQueueCounter" class="text-[11px] font-bold text-rose-600 hidden">To Revise: 0</span>
+          </div>
 
-            <div class="absolute inset-0 w-full h-full backface-hidden bg-white rounded-3xl border-2 border-slate-200 shadow-md p-6 flex flex-col justify-between">
-              <div class="flex items-center justify-between">
-                <span id="fcPartSpeech" class="px-3 py-1 rounded-full text-xs font-bold uppercase bg-indigo-50 text-indigo-700 border border-indigo-200">Word</span>
-                <button onclick="speakCurrentWord(event)" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-indigo-100 text-slate-700 hover:text-indigo-600 flex items-center justify-center">
-                  <i class="fa-solid fa-volume-high text-sm"></i>
-                </button>
+          <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+            <div id="cardStepBar" class="h-full bg-indigo-600 transition-all duration-300" style="width: 4%"></div>
+          </div>
+
+          <!-- Swipeable Card Container -->
+          <div class="relative w-full h-[385px] sm:h-[415px]">
+            <div id="swipeCardWrapper" class="relative w-full h-full perspective-1000 cursor-grab active:cursor-grabbing select-none">
+
+              <!-- Swipe Right Stamp (Mastered) -->
+              <div id="stampRight" class="pointer-events-none absolute top-5 left-5 z-20 px-3.5 py-1.5 rounded-xl border-4 border-emerald-500 bg-emerald-500/15 text-emerald-600 font-black text-base tracking-wider uppercase -rotate-12 opacity-0 transition-opacity duration-100">
+                MASTERED ✓
               </div>
 
-              <div class="text-center my-auto space-y-3">
-                <h3 id="fcWordFront" class="text-3xl sm:text-4xl font-extrabold text-slate-900">Word</h3>
-                <p id="fcHindiFrontPreview" class="text-base sm:text-lg font-bold text-indigo-600">Meaning</p>
+              <!-- Swipe Left Stamp (Revise Again) -->
+              <div id="stampLeft" class="pointer-events-none absolute top-5 right-5 z-20 px-3.5 py-1.5 rounded-xl border-4 border-rose-500 bg-rose-500/15 text-rose-600 font-black text-base tracking-wider uppercase rotate-12 opacity-0 transition-opacity duration-100">
+                REVISE ↺
               </div>
 
-              <div class="flex items-center justify-between border-t border-slate-100 pt-3 text-xs font-medium text-slate-400">
-                <span id="fcLearnedBadgeFront"><i class="fa-regular fa-circle"></i> Pending</span>
-                <span class="text-indigo-600 font-semibold"><i class="fa-solid fa-rotate"></i> Flip for Details</span>
+              <div id="flashcardInner" class="relative w-full h-full transform-style-3d">
+
+                <!-- FRONT -->
+                <div class="absolute inset-0 w-full h-full backface-hidden bg-white rounded-3xl border-2 border-slate-200 shadow-md p-6 flex flex-col justify-between">
+                  <div class="flex items-center justify-between">
+                    <span id="fcPartSpeech" class="px-3 py-1 rounded-full text-xs font-bold uppercase bg-indigo-50 text-indigo-700 border border-indigo-200">Word</span>
+                    <button onclick="speakCurrentWord(event)" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-indigo-100 text-slate-700 hover:text-indigo-600 flex items-center justify-center">
+                      <i class="fa-solid fa-volume-high text-sm"></i>
+                    </button>
+                  </div>
+
+                  <div class="text-center my-auto space-y-3">
+                    <h3 id="fcWordFront" class="text-3xl sm:text-4xl font-extrabold text-slate-900">Word</h3>
+                    <p id="fcHindiFrontPreview" class="text-base sm:text-lg font-bold text-indigo-600">Meaning</p>
+                  </div>
+
+                  <div class="flex items-center justify-between border-t border-slate-100 pt-3 text-[11px] font-semibold text-slate-400">
+                    <span class="text-rose-500"><i class="fa-solid fa-arrow-left"></i> Swipe: Revise</span>
+                    <span class="text-indigo-600"><i class="fa-solid fa-rotate"></i> Tap: Flip</span>
+                    <span class="text-emerald-600">Swipe: Done <i class="fa-solid fa-arrow-right"></i></span>
+                  </div>
+                </div>
+
+                <!-- BACK -->
+                <div class="absolute inset-0 w-full h-full backface-hidden rotate-y-180 bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 text-white rounded-3xl border-2 border-indigo-500/30 shadow-xl p-5 sm:p-6 flex flex-col justify-between overflow-y-auto">
+                  <div class="flex items-center justify-between border-b border-white/10 pb-2.5">
+                    <div>
+                      <div class="flex items-center gap-2">
+                        <h4 id="fcWordBack" class="text-xl font-extrabold text-white">Word</h4>
+                        <span id="fcPosBack" class="text-[11px] px-2 py-0.5 rounded bg-white/10 text-indigo-200">Word</span>
+                      </div>
+                      <p id="fcHindiBack" class="text-sm font-bold text-amber-300 mt-0.5">Meaning</p>
+                    </div>
+                    <button onclick="speakCurrentWord(event)" class="w-8 h-8 rounded-full bg-white/10 text-white flex items-center justify-center">
+                      <i class="fa-solid fa-volume-high text-xs"></i>
+                    </button>
+                  </div>
+
+                  <div class="space-y-3 my-auto py-2 text-left">
+                    <div>
+                      <p class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">English Meaning</p>
+                      <p id="fcEngMeaning" class="text-xs sm:text-sm text-slate-100 mt-0.5"></p>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div class="bg-emerald-950/50 border border-emerald-500/30 rounded-xl p-2.5">
+                        <p class="text-[10px] uppercase text-emerald-300 font-bold mb-1">Synonyms (समानार्थी)</p>
+                        <div id="fcSynonyms" class="flex flex-wrap gap-1"></div>
+                      </div>
+                      <div class="bg-rose-950/50 border border-rose-500/30 rounded-xl p-2.5">
+                        <p class="text-[10px] uppercase text-rose-300 font-bold mb-1">Antonyms (विलोम)</p>
+                        <div id="fcAntonyms" class="flex flex-wrap gap-1"></div>
+                      </div>
+                    </div>
+
+                    <div class="bg-white/5 border border-white/10 rounded-xl p-2.5">
+                      <p class="text-[10px] uppercase text-indigo-300 font-bold mb-0.5">Example</p>
+                      <p id="fcExample" class="text-xs text-slate-200 italic"></p>
+                    </div>
+                  </div>
+                </div>
+
               </div>
             </div>
+          </div>
 
-            <div class="absolute inset-0 w-full h-full backface-hidden rotate-y-180 bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 text-white rounded-3xl border-2 border-indigo-500/30 shadow-xl p-5 sm:p-6 flex flex-col justify-between overflow-y-auto">
-              <div class="flex items-center justify-between border-b border-white/10 pb-2.5">
-                <div>
-                  <div class="flex items-center gap-2">
-                    <h4 id="fcWordBack" class="text-xl font-extrabold text-white">Word</h4>
-                    <span id="fcPosBack" class="text-[11px] px-2 py-0.5 rounded bg-white/10 text-indigo-200">Word</span>
-                  </div>
-                  <p id="fcHindiBack" class="text-sm font-bold text-amber-300 mt-0.5">Meaning</p>
-                </div>
-                <button onclick="speakCurrentWord(event)" class="w-8 h-8 rounded-full bg-white/10 text-white flex items-center justify-center">
-                  <i class="fa-solid fa-volume-high text-xs"></i>
-                </button>
-              </div>
-
-              <div class="space-y-3 my-auto py-2 text-left">
-                <div>
-                  <p class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">English Meaning</p>
-                  <p id="fcEngMeaning" class="text-xs sm:text-sm text-slate-100 mt-0.5"></p>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <div class="bg-emerald-950/50 border border-emerald-500/30 rounded-xl p-2.5">
-                    <p class="text-[10px] uppercase text-emerald-300 font-bold mb-1">Synonyms (समानार्थी)</p>
-                    <div id="fcSynonyms" class="flex flex-wrap gap-1"></div>
-                  </div>
-                  <div class="bg-rose-950/50 border border-rose-500/30 rounded-xl p-2.5">
-                    <p class="text-[10px] uppercase text-rose-300 font-bold mb-1">Antonyms (विलोम)</p>
-                    <div id="fcAntonyms" class="flex flex-wrap gap-1"></div>
-                  </div>
-                </div>
-
-                <div class="bg-white/5 border border-white/10 rounded-xl p-2.5">
-                  <p class="text-[10px] uppercase text-indigo-300 font-bold mb-0.5">Example</p>
-                  <p id="fcExample" class="text-xs text-slate-200 italic"></p>
-                </div>
-              </div>
-            </div>
-
+          <!-- Quick Swipe / Sort Controls -->
+          <div class="grid grid-cols-3 gap-2 bg-white p-2.5 rounded-2xl border border-slate-200 shadow-sm">
+            <button onclick="triggerButtonSwipe('left')" class="py-2.5 px-3 rounded-xl bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition">
+              <i class="fa-solid fa-rotate-left"></i> Revise
+            </button>
+            <button onclick="flipCurrentCard()" class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition">
+              <i class="fa-solid fa-repeat"></i> Flip
+            </button>
+            <button onclick="triggerButtonSwipe('right')" class="py-2.5 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-200 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition">
+              Mastered <i class="fa-solid fa-check"></i>
+            </button>
           </div>
         </div>
 
-        <div class="flex items-center justify-between gap-2 bg-white p-3 rounded-2xl border border-slate-200 shadow-sm">
-          <button id="prevCardBtn" onclick="prevCard()" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 font-bold text-xs sm:text-sm disabled:opacity-40">
-            <i class="fa-solid fa-chevron-left"></i> Prev
-          </button>
-          <button id="toggleLearnedBtn" onclick="toggleCurrentWordLearned()" class="px-4 py-2 rounded-xl font-bold text-xs sm:text-sm">
-            Mark Learned
-          </button>
-          <button id="nextCardBtn" onclick="nextCard()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white font-bold text-xs sm:text-sm">
-            Next <i class="fa-solid fa-chevron-right"></i>
-          </button>
+        <!-- Deck Completed / All Mastered State -->
+        <div id="flashcardDoneArea" class="hidden bg-white rounded-3xl border-2 border-emerald-200 shadow-md p-7 text-center space-y-4">
+          <div class="w-16 h-16 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto text-3xl">
+            <i class="fa-solid fa-award"></i>
+          </div>
+          <div>
+            <h3 class="text-xl font-extrabold text-slate-900">All Words Mastered! 🎉</h3>
+            <p id="flashcardDoneSubtitle" class="text-xs sm:text-sm text-slate-600 mt-1">Aapne is lesson ke saare words (revision loop samet) complete kar liye hain.</p>
+          </div>
+          <div class="flex flex-wrap justify-center gap-2.5 pt-2">
+            <button onclick="switchMode('quiz')" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm shadow-sm">
+              <i class="fa-solid fa-bolt mr-1"></i> Start Mock Test
+            </button>
+            <button onclick="restartFlashcardDeck()" class="px-5 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 font-bold text-xs sm:text-sm">
+              <i class="fa-solid fa-rotate-right mr-1"></i> Practice Again
+            </button>
+          </div>
         </div>
+
       </div>
 
       <!-- SUBVIEW 2: WORD LIST -->
@@ -414,7 +464,7 @@
     });
 
     // ================= VISITOR TRACKING & ADMIN CONFIG =================
-    const DEFAULT_FIREBASE_DB_URL = "https://vocab-master-a761f-default-rtdb.firebaseio.com"; 
+    const DEFAULT_FIREBASE_DB_URL = "https://vocab-master-a761f-default-rtdb.firebaseio.com";
     const ADMIN_PIN = "2005";
 
     const USER_NAME_KEY = "vocabmaster_student_name";
@@ -469,9 +519,7 @@
 
     function logoutUser() {
       const currentName = localStorage.getItem(USER_NAME_KEY) || "Student";
-      if (!confirm(`Kya aap "${currentName}" se Logout karna chahte hain?`)) {
-        return;
-      }
+      if (!confirm(`Kya aap "${currentName}" se Logout karna chahte hain?`)) return;
       logUserActivity("Logged Out");
       localStorage.removeItem(USER_NAME_KEY);
       document.getElementById("studentNameInput").value = "";
@@ -520,11 +568,8 @@
       if (logoTapCount >= 5) {
         logoTapCount = 0;
         const pin = prompt("Enter Admin PIN:");
-        if (pin === ADMIN_PIN) {
-          openAdminModal();
-        } else if (pin !== null) {
-          alert("Incorrect PIN!");
-        }
+        if (pin === ADMIN_PIN) openAdminModal();
+        else if (pin !== null) alert("Incorrect PIN!");
       }
     }
 
@@ -558,17 +603,12 @@
           const res = await fetch(`${dbUrl}/vocab_visitors.json`);
           if (res.ok) {
             const data = await res.json();
-            if (data) {
-              logs = Object.values(data).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
-            }
+            if (data) logs = Object.values(data).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
           }
         } catch (e) {}
       }
 
-      if (logs.length === 0) {
-        logs = JSON.parse(localStorage.getItem(LOCAL_VISITS_KEY) || "[]");
-      }
-
+      if (logs.length === 0) logs = JSON.parse(localStorage.getItem(LOCAL_VISITS_KEY) || "[]");
       document.getElementById("totalVisitorsBadge").innerText = `Total Logged Actions: ${logs.length}`;
 
       if (logs.length === 0) {
@@ -594,8 +634,15 @@
     let ALL_PACKS = [];
     let activePack = null;
     let currentLesson = null;
+
+    // Swipe & Auto-Revision Deck State
+    let activeDeck = [];
+    let revisionQueue = [];
+    let revisionRound = 1;
     let currentCardIndex = 0;
     let isCardFlipped = false;
+    let isAnimatingSwipe = false;
+
     let currentMode = "flashcard";
     let quizQuestions = [];
     let currentQuizIndex = 0;
@@ -623,23 +670,13 @@
       const levelStr = (rawJson.level || "").toLowerCase();
       const fileClean = filename.replace(/\.json$/i, "");
 
-      if (titleStr.includes("idiom") || levelStr.includes("idiom")) {
-        return "SSC MTS 2026 Idioms & Phrases";
-      }
-      if (titleStr.includes("mts") || levelStr.includes("mts") || fileClean.toLowerCase().startsWith("mts")) {
-        return "SSC MTS 2026 Synonyms";
-      }
-      if (titleStr.includes("275") || levelStr.includes("exam favourite") || titleStr.includes("cgl")) {
-        return "Top 275 SSC CGL Synonyms";
-      }
-      if (rawJson.level && rawJson.level.trim() !== "") {
-        return rawJson.level;
-      }
+      if (titleStr.includes("idiom") || levelStr.includes("idiom")) return "SSC MTS 2026 Idioms & Phrases";
+      if (titleStr.includes("mts") || levelStr.includes("mts") || fileClean.toLowerCase().startsWith("mts")) return "SSC MTS 2026 Synonyms";
+      if (titleStr.includes("275") || levelStr.includes("exam favourite") || titleStr.includes("cgl")) return "Top 275 SSC CGL Synonyms";
+      if (rawJson.level && rawJson.level.trim() !== "") return rawJson.level;
 
       const prefix = fileClean.replace(/[-_ ]?\d+$/, "").replace(/[-_]/g, " ").trim();
-      if (prefix && prefix.toLowerCase() !== "lesson") {
-        return prefix.toUpperCase() + " Vocabulary";
-      }
+      if (prefix && prefix.toLowerCase() !== "lesson") return prefix.toUpperCase() + " Vocabulary";
       return rawJson.title || fileClean.toUpperCase();
     }
 
@@ -721,6 +758,7 @@
       loadProgress();
       checkUserRegistration();
       updateOnlineStatus();
+      setupSwipeGestures();
 
       let loadedLessons = [];
       const githubFiles = await discoverJsonFilesViaGitHub();
@@ -747,15 +785,11 @@
       }
 
       if (loadedLessons.length > 0) {
-        try {
-          localStorage.setItem(OFFLINE_BACKUP_KEY, JSON.stringify(loadedLessons));
-        } catch (e) {}
+        try { localStorage.setItem(OFFLINE_BACKUP_KEY, JSON.stringify(loadedLessons)); } catch (e) {}
       } else {
         try {
           const offlineSaved = localStorage.getItem(OFFLINE_BACKUP_KEY);
-          if (offlineSaved) {
-            loadedLessons = JSON.parse(offlineSaved);
-          }
+          if (offlineSaved) loadedLessons = JSON.parse(offlineSaved);
         } catch (e) {}
       }
 
@@ -763,9 +797,7 @@
 
       const groupsMap = new Map();
       loadedLessons.forEach(lesson => {
-        if (!groupsMap.has(lesson.packName)) {
-          groupsMap.set(lesson.packName, []);
-        }
+        if (!groupsMap.has(lesson.packName)) groupsMap.set(lesson.packName, []);
         groupsMap.get(lesson.packName).push(lesson);
       });
 
@@ -944,8 +976,7 @@
       if (!found) return;
 
       currentLesson = found;
-      currentCardIndex = 0;
-      isCardFlipped = false;
+      restartFlashcardDeck(false);
       idiomSynAntMode = false;
 
       document.getElementById("lessonGridView").classList.add("hidden");
@@ -958,6 +989,19 @@
       logUserActivity(`Started ${currentLesson.number} (${startMode === 'quiz' ? 'Mock' : 'Flashcards'})`);
       switchMode(startMode);
       window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function restartFlashcardDeck(shouldRender = true) {
+      activeDeck = [...currentLesson.words];
+      revisionQueue = [];
+      revisionRound = 1;
+      currentCardIndex = 0;
+      isCardFlipped = false;
+      isAnimatingSwipe = false;
+
+      document.getElementById("flashcardDoneArea").classList.add("hidden");
+      document.getElementById("flashcardActiveArea").classList.remove("hidden");
+      if (shouldRender) renderFlashcard();
     }
 
     function updateLessonHeaderProgress() {
@@ -984,15 +1028,185 @@
       else if (mode === "quiz") startQuiz();
     }
 
+    // ================= REAL FINGER SWIPE + 3D FLIP + AUTO-REVISION LOOP =================
+    function setupSwipeGestures() {
+      const wrapper = document.getElementById("swipeCardWrapper");
+      const stampRight = document.getElementById("stampRight");
+      const stampLeft = document.getElementById("stampLeft");
+
+      let startX = 0, startY = 0, deltaX = 0, isDragging = false, hasMoved = false;
+
+      function onStart(clientX, clientY, target) {
+        if (isAnimatingSwipe || target.closest("button")) return;
+        startX = clientX;
+        startY = clientY;
+        deltaX = 0;
+        isDragging = true;
+        hasMoved = false;
+        wrapper.style.transition = "none";
+      }
+
+      function onMove(clientX, clientY) {
+        if (!isDragging || isAnimatingSwipe) return;
+        const dx = clientX - startX;
+        const dy = clientY - startY;
+
+        if (!hasMoved && Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 10) {
+          isDragging = false;
+          return;
+        }
+
+        if (Math.abs(dx) > 8) hasMoved = true;
+        deltaX = dx;
+
+        const rotateDeg = dx * 0.045;
+        wrapper.style.transform = `translateX(${dx}px) rotate(${rotateDeg}deg)`;
+
+        if (dx > 25) {
+          stampRight.style.opacity = Math.min((dx - 25) / 70, 1);
+          stampLeft.style.opacity = 0;
+        } else if (dx < -25) {
+          stampLeft.style.opacity = Math.min((-dx - 25) / 70, 1);
+          stampRight.style.opacity = 0;
+        } else {
+          stampRight.style.opacity = 0;
+          stampLeft.style.opacity = 0;
+        }
+      }
+
+      function onEnd() {
+        if (!isDragging || isAnimatingSwipe) return;
+        isDragging = false;
+
+        if (!hasMoved) {
+          flipCurrentCard();
+          return;
+        }
+
+        if (deltaX > 90) {
+          completeSwipe("right");
+        } else if (deltaX < -90) {
+          completeSwipe("left");
+        } else {
+          wrapper.style.transition = "transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1)";
+          wrapper.style.transform = "translateX(0px) rotate(0deg)";
+          stampRight.style.opacity = 0;
+          stampLeft.style.opacity = 0;
+        }
+      }
+
+      // Touch Events (Mobile)
+      wrapper.addEventListener("touchstart", (e) => {
+        onStart(e.touches[0].clientX, e.touches[0].clientY, e.target);
+      }, { passive: true });
+
+      wrapper.addEventListener("touchmove", (e) => {
+        onMove(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+
+      wrapper.addEventListener("touchend", onEnd);
+
+      // Mouse Events (Desktop)
+      wrapper.addEventListener("mousedown", (e) => {
+        onStart(e.clientX, e.clientY, e.target);
+      });
+      window.addEventListener("mousemove", (e) => {
+        if (isDragging) onMove(e.clientX, e.clientY);
+      });
+      window.addEventListener("mouseup", () => {
+        if (isDragging) onEnd();
+      });
+    }
+
+    function triggerButtonSwipe(direction) {
+      if (isAnimatingSwipe || activeDeck.length === 0) return;
+      completeSwipe(direction);
+    }
+
+    function completeSwipe(direction) {
+      isAnimatingSwipe = true;
+      const wrapper = document.getElementById("swipeCardWrapper");
+      const stampRight = document.getElementById("stampRight");
+      const stampLeft = document.getElementById("stampLeft");
+      const item = activeDeck[currentCardIndex];
+
+      if (direction === "right") {
+        stampRight.style.opacity = 1;
+        stampLeft.style.opacity = 0;
+        learnedWords.add(item.id);
+      } else {
+        stampLeft.style.opacity = 1;
+        stampRight.style.opacity = 0;
+        learnedWords.delete(item.id);
+        if (!revisionQueue.some(w => w.id === item.id)) {
+          revisionQueue.push(item);
+        }
+      }
+
+      saveProgress();
+      updateLessonHeaderProgress();
+
+      const flyX = direction === "right" ? window.innerWidth : -window.innerWidth;
+      const flyRot = direction === "right" ? 22 : -22;
+      wrapper.style.transition = "transform 0.3s ease-out, opacity 0.28s ease-out";
+      wrapper.style.transform = `translateX(${flyX}px) rotate(${flyRot}deg)`;
+      wrapper.style.opacity = "0";
+
+      setTimeout(() => {
+        currentCardIndex++;
+
+        // Auto-Revision Loop Check
+        if (currentCardIndex >= activeDeck.length) {
+          if (revisionQueue.length > 0) {
+            activeDeck = [...revisionQueue];
+            revisionQueue = [];
+            revisionRound++;
+            currentCardIndex = 0;
+          } else {
+            document.getElementById("flashcardActiveArea").classList.add("hidden");
+            document.getElementById("flashcardDoneArea").classList.remove("hidden");
+            isAnimatingSwipe = false;
+            return;
+          }
+        }
+
+        wrapper.style.transition = "none";
+        wrapper.style.transform = "translateX(0px) rotate(0deg)";
+        wrapper.style.opacity = "1";
+        stampRight.style.opacity = 0;
+        stampLeft.style.opacity = 0;
+
+        renderFlashcard();
+        isAnimatingSwipe = false;
+      }, 280);
+    }
+
     function renderFlashcard() {
-      const words = currentLesson.words;
-      const item = words[currentCardIndex];
-      const total = words.length;
+      if (!activeDeck || activeDeck.length === 0) return;
+      const item = activeDeck[currentCardIndex];
+      const total = activeDeck.length;
 
       isCardFlipped = false;
       document.getElementById("flashcardInner").classList.remove("flipped");
       document.getElementById("cardCounterText").innerText = `Word ${currentCardIndex + 1} of ${total}`;
       document.getElementById("cardStepBar").style.width = `${((currentCardIndex + 1) / total) * 100}%`;
+
+      // Revision Round & Queue Badges
+      const roundBadge = document.getElementById("revisionRoundBadge");
+      const queueBadge = document.getElementById("revisionQueueCounter");
+      if (revisionRound > 1) {
+        roundBadge.classList.remove("hidden");
+        roundBadge.innerHTML = `<i class="fa-solid fa-rotate mr-0.5"></i> Revision Round ${revisionRound}`;
+      } else {
+        roundBadge.classList.add("hidden");
+      }
+
+      if (revisionQueue.length > 0) {
+        queueBadge.classList.remove("hidden");
+        queueBadge.innerText = `To Revise: ${revisionQueue.length}`;
+      } else {
+        queueBadge.classList.add("hidden");
+      }
 
       document.getElementById("fcPartSpeech").innerText = item.pos;
       document.getElementById("fcWordFront").innerText = item.word;
@@ -1008,46 +1222,11 @@
 
       document.getElementById("fcAntonyms").innerHTML = item.antonyms
         .map(a => `<span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-200 border border-rose-400/30 text-xs font-semibold">${a}</span>`).join("");
-
-      const isLearned = learnedWords.has(item.id);
-      const badgeFront = document.getElementById("fcLearnedBadgeFront");
-      const toggleBtn = document.getElementById("toggleLearnedBtn");
-
-      if (isLearned) {
-        badgeFront.className = "text-emerald-600 font-bold";
-        badgeFront.innerHTML = `<i class="fa-solid fa-circle-check"></i> Learned`;
-        toggleBtn.className = "px-4 py-2 rounded-xl bg-emerald-100 text-emerald-800 font-bold text-xs sm:text-sm";
-        toggleBtn.innerHTML = `✓ Learned`;
-      } else {
-        badgeFront.className = "text-slate-400";
-        badgeFront.innerHTML = `<i class="fa-regular fa-circle"></i> Pending`;
-        toggleBtn.className = "px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs sm:text-sm";
-        toggleBtn.innerHTML = `Mark Learned`;
-      }
-
-      document.getElementById("prevCardBtn").disabled = currentCardIndex === 0;
-      document.getElementById("nextCardBtn").disabled = currentCardIndex === total - 1;
     }
 
     function flipCurrentCard() {
       isCardFlipped = !isCardFlipped;
       document.getElementById("flashcardInner").classList.toggle("flipped", isCardFlipped);
-    }
-
-    function nextCard() {
-      if (currentCardIndex < currentLesson.words.length - 1) { currentCardIndex++; renderFlashcard(); }
-    }
-    function prevCard() {
-      if (currentCardIndex > 0) { currentCardIndex--; renderFlashcard(); }
-    }
-
-    function toggleCurrentWordLearned() {
-      const item = currentLesson.words[currentCardIndex];
-      if (learnedWords.has(item.id)) learnedWords.delete(item.id);
-      else learnedWords.add(item.id);
-      saveProgress();
-      updateLessonHeaderProgress();
-      renderFlashcard();
     }
 
     function speakWordText(wordText, event) {
@@ -1062,7 +1241,7 @@
     }
 
     function speakCurrentWord(event) {
-      speakWordText(currentLesson.words[currentCardIndex].word, event);
+      if (activeDeck[currentCardIndex]) speakWordText(activeDeck[currentCardIndex].word, event);
     }
 
     function renderWordList() {
@@ -1112,9 +1291,7 @@
     function isIdiomOrOwsLesson(lesson) {
       if (!lesson) return false;
       const checkStr = `${lesson.packName || ""} ${lesson.title || ""} ${lesson.subtitle || ""}`.toLowerCase();
-      if (checkStr.includes("idiom") || checkStr.includes("phrase") || checkStr.includes("one word") || checkStr.includes("ows")) {
-        return true;
-      }
+      if (checkStr.includes("idiom") || checkStr.includes("phrase") || checkStr.includes("one word") || checkStr.includes("ows")) return true;
       const firstPos = (lesson.words[0]?.pos || "").toLowerCase();
       return firstPos.includes("idiom") || firstPos.includes("phrase") || firstPos.includes("ows");
     }
@@ -1151,7 +1328,6 @@
 
       quizQuestions = selectedWords.map((item, idx) => {
         let qType = "MEANING";
-
         if (isIdiom && !idiomSynAntMode) {
           qType = "MEANING";
         } else {
@@ -1172,44 +1348,27 @@
           prompt = "Select the correct ENGLISH MEANING for:";
           badge = "English Meaning";
           correctAnswer = item.meaning || item.hindi;
-          distractors = shuffleArray(
-            pool.filter(w => w.id !== item.id && w.meaning).map(w => w.meaning)
-          ).slice(0, 3);
+          distractors = shuffleArray(pool.filter(w => w.id !== item.id && w.meaning).map(w => w.meaning)).slice(0, 3);
         } else if (qType === "SYNONYM") {
           prompt = "Select the correct SYNONYM for:";
           badge = "Synonym";
           correctAnswer = item.synonyms[0] || item.meaning;
-          distractors = shuffleArray(
-            pool.filter(w => w.id !== item.id && w.synonyms && w.synonyms.length > 0).map(w => w.synonyms[0])
-          ).slice(0, 3);
+          distractors = shuffleArray(pool.filter(w => w.id !== item.id && w.synonyms && w.synonyms.length > 0).map(w => w.synonyms[0])).slice(0, 3);
         } else if (qType === "ANTONYM") {
           prompt = "Select the correct ANTONYM for:";
           badge = "Antonym";
           correctAnswer = item.antonyms[0] || item.meaning;
-          distractors = shuffleArray(
-            pool.filter(w => w.id !== item.id && w.antonyms && w.antonyms.length > 0).map(w => w.antonyms[0])
-          ).slice(0, 3);
+          distractors = shuffleArray(pool.filter(w => w.id !== item.id && w.antonyms && w.antonyms.length > 0).map(w => w.antonyms[0])).slice(0, 3);
         } else {
           prompt = "Select the correct HINDI MEANING for:";
           badge = "Hindi Meaning";
           correctAnswer = item.hindi;
-          distractors = shuffleArray(
-            pool.filter(w => w.id !== item.id && w.hindi).map(w => w.hindi)
-          ).slice(0, 3);
+          distractors = shuffleArray(pool.filter(w => w.id !== item.id && w.hindi).map(w => w.hindi)).slice(0, 3);
         }
 
-        while (distractors.length < 3) {
-          distractors.push("None of the above");
-        }
+        while (distractors.length < 3) distractors.push("None of the above");
 
-        return {
-          wordObj: item,
-          qType,
-          prompt,
-          badge,
-          correctAnswer,
-          options: shuffleArray([correctAnswer, ...distractors])
-        };
+        return { wordObj: item, qType, prompt, badge, correctAnswer, options: shuffleArray([correctAnswer, ...distractors]) };
       });
 
       currentQuizIndex = 0;
@@ -1268,7 +1427,7 @@
     window.onload = initApp;
   </script>
 
-  <!-- Service Worker Registration (uses your existing sw.js in repo) -->
+  <!-- Service Worker Registration -->
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
