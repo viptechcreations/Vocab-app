@@ -26,20 +26,33 @@
       -webkit-tap-highlight-color: transparent;
       overscroll-behavior-x: none;
     }
-    .perspective-1000 { perspective: 1200px; }
+    .perspective-1000 {
+      perspective: 1200px;
+      -webkit-perspective: 1200px;
+    }
     .transform-style-3d {
       transform-style: preserve-3d;
+      -webkit-transform-style: preserve-3d;
       transition: transform 0.55s cubic-bezier(0.4, 0.2, 0.2, 1);
     }
     .backface-hidden {
       backface-visibility: hidden;
       -webkit-backface-visibility: hidden;
     }
-    .rotate-y-180 { transform: rotateY(180deg); }
-    .flipped { transform: rotateY(180deg); }
+    .card-front {
+      transform: rotateY(0deg);
+      -webkit-transform: rotateY(0deg);
+    }
+    .card-back {
+      transform: rotateY(180deg);
+      -webkit-transform: rotateY(180deg);
+    }
+    .flipped {
+      transform: rotateY(180deg);
+      -webkit-transform: rotateY(180deg);
+    }
     #swipeCardWrapper {
       touch-action: pan-y;
-      will-change: transform, opacity;
     }
   </style>
 </head>
@@ -230,7 +243,7 @@
 
           <!-- Swipeable Card Container -->
           <div class="relative w-full h-[385px] sm:h-[415px]">
-            <div id="swipeCardWrapper" class="relative w-full h-full perspective-1000 cursor-grab active:cursor-grabbing select-none">
+            <div id="swipeCardWrapper" class="relative w-full h-full cursor-grab active:cursor-grabbing select-none">
 
               <!-- Swipe Right Stamp (Mastered) -->
               <div id="stampRight" class="pointer-events-none absolute top-5 left-5 z-20 px-3.5 py-1.5 rounded-xl border-4 border-emerald-500 bg-emerald-500/15 text-emerald-600 font-black text-base tracking-wider uppercase -rotate-12 opacity-0 transition-opacity duration-100">
@@ -242,69 +255,73 @@
                 REVISE ↺
               </div>
 
-              <div id="flashcardInner" class="relative w-full h-full transform-style-3d">
+              <!-- Separate 3D Perspective Container -->
+              <div class="perspective-1000 w-full h-full">
+                <div id="flashcardInner" class="relative w-full h-full transform-style-3d">
 
-                <!-- FRONT -->
-                <div class="absolute inset-0 w-full h-full backface-hidden bg-white rounded-3xl border-2 border-slate-200 shadow-md p-6 flex flex-col justify-between">
-                  <div class="flex items-center justify-between">
-                    <span id="fcPartSpeech" class="px-3 py-1 rounded-full text-xs font-bold uppercase bg-indigo-50 text-indigo-700 border border-indigo-200">Word</span>
-                    <button onclick="speakCurrentWord(event)" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-indigo-100 text-slate-700 hover:text-indigo-600 flex items-center justify-center">
-                      <i class="fa-solid fa-volume-high text-sm"></i>
-                    </button>
+                  <!-- FRONT -->
+                  <div class="card-front absolute inset-0 w-full h-full backface-hidden bg-white rounded-3xl border-2 border-slate-200 shadow-md p-6 flex flex-col justify-between">
+                    <div class="flex items-center justify-between">
+                      <span id="fcPartSpeech" class="px-3 py-1 rounded-full text-xs font-bold uppercase bg-indigo-50 text-indigo-700 border border-indigo-200">Word</span>
+                      <button onclick="speakCurrentWord(event)" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-indigo-100 text-slate-700 hover:text-indigo-600 flex items-center justify-center">
+                        <i class="fa-solid fa-volume-high text-sm"></i>
+                      </button>
+                    </div>
+
+                    <div class="text-center my-auto space-y-3">
+                      <h3 id="fcWordFront" class="text-3xl sm:text-4xl font-extrabold text-slate-900">Word</h3>
+                      <p id="fcHindiFrontPreview" class="text-base sm:text-lg font-bold text-indigo-600">Meaning</p>
+                    </div>
+
+                    <div class="flex items-center justify-between border-t border-slate-100 pt-3 text-[11px] font-semibold text-slate-400">
+                      <span class="text-rose-500"><i class="fa-solid fa-arrow-left"></i> Swipe: Revise</span>
+                      <span class="text-indigo-600"><i class="fa-solid fa-rotate"></i> Tap: Flip</span>
+                      <span class="text-emerald-600">Swipe: Done <i class="fa-solid fa-arrow-right"></i></span>
+                    </div>
                   </div>
 
-                  <div class="text-center my-auto space-y-3">
-                    <h3 id="fcWordFront" class="text-3xl sm:text-4xl font-extrabold text-slate-900">Word</h3>
-                    <p id="fcHindiFrontPreview" class="text-base sm:text-lg font-bold text-indigo-600">Meaning</p>
+                  <!-- BACK -->
+                  <div class="card-back absolute inset-0 w-full h-full backface-hidden bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 text-white rounded-3xl border-2 border-indigo-500/30 shadow-xl p-5 sm:p-6 flex flex-col justify-between overflow-y-auto">
+                    <div class="flex items-center justify-between border-b border-white/10 pb-2.5">
+                      <div>
+                        <div class="flex items-center gap-2">
+                          <h4 id="fcWordBack" class="text-xl font-extrabold text-white">Word</h4>
+                          <span id="fcPosBack" class="text-[11px] px-2 py-0.5 rounded bg-white/10 text-indigo-200">Word</span>
+                        </div>
+                        <p id="fcHindiBack" class="text-sm font-bold text-amber-300 mt-0.5">Meaning</p>
+                      </div>
+                      <button onclick="speakCurrentWord(event)" class="w-8 h-8 rounded-full bg-white/10 text-white flex items-center justify-center">
+                        <i class="fa-solid fa-volume-high text-xs"></i>
+                      </button>
+                    </div>
+
+                    <div class="space-y-3 my-auto py-2 text-left">
+                      <div>
+                        <p class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">English Meaning</p>
+                        <p id="fcEngMeaning" class="text-xs sm:text-sm text-slate-100 mt-0.5"></p>
+                      </div>
+
+                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div class="bg-emerald-950/50 border border-emerald-500/30 rounded-xl p-2.5">
+                          <p class="text-[10px] uppercase text-emerald-300 font-bold mb-1">Synonyms (समानार्थी)</p>
+                          <div id="fcSynonyms" class="flex flex-wrap gap-1"></div>
+                        </div>
+                        <div class="bg-rose-950/50 border border-rose-500/30 rounded-xl p-2.5">
+                          <p class="text-[10px] uppercase text-rose-300 font-bold mb-1">Antonyms (विलोम)</p>
+                          <div id="fcAntonyms" class="flex flex-wrap gap-1"></div>
+                        </div>
+                      </div>
+
+                      <div class="bg-white/5 border border-white/10 rounded-xl p-2.5">
+                        <p class="text-[10px] uppercase text-indigo-300 font-bold mb-0.5">Example</p>
+                        <p id="fcExample" class="text-xs text-slate-200 italic"></p>
+                      </div>
+                    </div>
                   </div>
 
-                  <div class="flex items-center justify-between border-t border-slate-100 pt-3 text-[11px] font-semibold text-slate-400">
-                    <span class="text-rose-500"><i class="fa-solid fa-arrow-left"></i> Swipe: Revise</span>
-                    <span class="text-indigo-600"><i class="fa-solid fa-rotate"></i> Tap: Flip</span>
-                    <span class="text-emerald-600">Swipe: Done <i class="fa-solid fa-arrow-right"></i></span>
-                  </div>
                 </div>
-
-                <!-- BACK -->
-                <div class="absolute inset-0 w-full h-full backface-hidden rotate-y-180 bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 text-white rounded-3xl border-2 border-indigo-500/30 shadow-xl p-5 sm:p-6 flex flex-col justify-between overflow-y-auto">
-                  <div class="flex items-center justify-between border-b border-white/10 pb-2.5">
-                    <div>
-                      <div class="flex items-center gap-2">
-                        <h4 id="fcWordBack" class="text-xl font-extrabold text-white">Word</h4>
-                        <span id="fcPosBack" class="text-[11px] px-2 py-0.5 rounded bg-white/10 text-indigo-200">Word</span>
-                      </div>
-                      <p id="fcHindiBack" class="text-sm font-bold text-amber-300 mt-0.5">Meaning</p>
-                    </div>
-                    <button onclick="speakCurrentWord(event)" class="w-8 h-8 rounded-full bg-white/10 text-white flex items-center justify-center">
-                      <i class="fa-solid fa-volume-high text-xs"></i>
-                    </button>
-                  </div>
-
-                  <div class="space-y-3 my-auto py-2 text-left">
-                    <div>
-                      <p class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">English Meaning</p>
-                      <p id="fcEngMeaning" class="text-xs sm:text-sm text-slate-100 mt-0.5"></p>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      <div class="bg-emerald-950/50 border border-emerald-500/30 rounded-xl p-2.5">
-                        <p class="text-[10px] uppercase text-emerald-300 font-bold mb-1">Synonyms (समानार्थी)</p>
-                        <div id="fcSynonyms" class="flex flex-wrap gap-1"></div>
-                      </div>
-                      <div class="bg-rose-950/50 border border-rose-500/30 rounded-xl p-2.5">
-                        <p class="text-[10px] uppercase text-rose-300 font-bold mb-1">Antonyms (विलोम)</p>
-                        <div id="fcAntonyms" class="flex flex-wrap gap-1"></div>
-                      </div>
-                    </div>
-
-                    <div class="bg-white/5 border border-white/10 rounded-xl p-2.5">
-                      <p class="text-[10px] uppercase text-indigo-300 font-bold mb-0.5">Example</p>
-                      <p id="fcExample" class="text-xs text-slate-200 italic"></p>
-                    </div>
-                  </div>
-                </div>
-
               </div>
+
             </div>
           </div>
 
@@ -642,6 +659,7 @@
     let currentCardIndex = 0;
     let isCardFlipped = false;
     let isAnimatingSwipe = false;
+    let swipeGesturesInitialized = false;
 
     let currentMode = "flashcard";
     let quizQuestions = [];
@@ -1028,37 +1046,59 @@
       else if (mode === "quiz") startQuiz();
     }
 
-    // ================= REAL FINGER SWIPE + 3D FLIP + AUTO-REVISION LOOP =================
+    // ================= FIXED POINTER-EVENT SWIPE + SMOOTH 3D FLIP =================
     function setupSwipeGestures() {
+      if (swipeGesturesInitialized) return;
+      swipeGesturesInitialized = true;
+
       const wrapper = document.getElementById("swipeCardWrapper");
       const stampRight = document.getElementById("stampRight");
       const stampLeft = document.getElementById("stampLeft");
 
-      let startX = 0, startY = 0, deltaX = 0, isDragging = false, hasMoved = false;
+      let startX = 0, startY = 0, deltaX = 0;
+      let isDragging = false, isHorizontalSwipe = false, activePointerId = null;
 
-      function onStart(clientX, clientY, target) {
-        if (isAnimatingSwipe || target.closest("button")) return;
-        startX = clientX;
-        startY = clientY;
-        deltaX = 0;
-        isDragging = true;
-        hasMoved = false;
-        wrapper.style.transition = "none";
+      function resetCardPosition() {
+        wrapper.style.transition = "transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1)";
+        wrapper.style.transform = "translateX(0px) rotate(0deg)";
+        stampRight.style.opacity = 0;
+        stampLeft.style.opacity = 0;
       }
 
-      function onMove(clientX, clientY) {
-        if (!isDragging || isAnimatingSwipe) return;
-        const dx = clientX - startX;
-        const dy = clientY - startY;
+      wrapper.addEventListener("pointerdown", (e) => {
+        if (!e.isPrimary || isAnimatingSwipe || e.target.closest("button")) return;
+        startX = e.clientX;
+        startY = e.clientY;
+        deltaX = 0;
+        isDragging = true;
+        isHorizontalSwipe = false;
+        activePointerId = e.pointerId;
+        wrapper.style.transition = "none";
+      });
 
-        if (!hasMoved && Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 10) {
-          isDragging = false;
-          return;
+      wrapper.addEventListener("pointermove", (e) => {
+        if (!isDragging || e.pointerId !== activePointerId || isAnimatingSwipe) return;
+
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+
+        if (!isHorizontalSwipe) {
+          // Vertical scroll inside card back
+          if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) {
+            isDragging = false;
+            activePointerId = null;
+            return;
+          }
+          // Horizontal drag detected
+          if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy)) {
+            isHorizontalSwipe = true;
+            try { wrapper.setPointerCapture(e.pointerId); } catch (err) {}
+          } else {
+            return;
+          }
         }
 
-        if (Math.abs(dx) > 8) hasMoved = true;
         deltaX = dx;
-
         const rotateDeg = dx * 0.045;
         wrapper.style.transform = `translateX(${dx}px) rotate(${rotateDeg}deg)`;
 
@@ -1072,49 +1112,33 @@
           stampRight.style.opacity = 0;
           stampLeft.style.opacity = 0;
         }
-      }
+      });
 
-      function onEnd() {
-        if (!isDragging || isAnimatingSwipe) return;
+      wrapper.addEventListener("pointerup", (e) => {
+        if (!isDragging || e.pointerId !== activePointerId || isAnimatingSwipe) return;
         isDragging = false;
+        activePointerId = null;
 
-        if (!hasMoved) {
+        // Clean single tap -> 3D Flip
+        if (!isHorizontalSwipe) {
           flipCurrentCard();
           return;
         }
 
-        if (deltaX > 90) {
+        if (deltaX > 85) {
           completeSwipe("right");
-        } else if (deltaX < -90) {
+        } else if (deltaX < -85) {
           completeSwipe("left");
         } else {
-          wrapper.style.transition = "transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1)";
-          wrapper.style.transform = "translateX(0px) rotate(0deg)";
-          stampRight.style.opacity = 0;
-          stampLeft.style.opacity = 0;
+          resetCardPosition();
         }
-      }
-
-      // Touch Events (Mobile)
-      wrapper.addEventListener("touchstart", (e) => {
-        onStart(e.touches[0].clientX, e.touches[0].clientY, e.target);
-      }, { passive: true });
-
-      wrapper.addEventListener("touchmove", (e) => {
-        onMove(e.touches[0].clientX, e.touches[0].clientY);
-      }, { passive: true });
-
-      wrapper.addEventListener("touchend", onEnd);
-
-      // Mouse Events (Desktop)
-      wrapper.addEventListener("mousedown", (e) => {
-        onStart(e.clientX, e.clientY, e.target);
       });
-      window.addEventListener("mousemove", (e) => {
-        if (isDragging) onMove(e.clientX, e.clientY);
-      });
-      window.addEventListener("mouseup", () => {
-        if (isDragging) onEnd();
+
+      wrapper.addEventListener("pointercancel", () => {
+        if (!isDragging) return;
+        isDragging = false;
+        activePointerId = null;
+        if (isHorizontalSwipe) resetCardPosition();
       });
     }
 
@@ -1155,7 +1179,6 @@
       setTimeout(() => {
         currentCardIndex++;
 
-        // Auto-Revision Loop Check
         if (currentCardIndex >= activeDeck.length) {
           if (revisionQueue.length > 0) {
             activeDeck = [...revisionQueue];
@@ -1171,7 +1194,7 @@
         }
 
         wrapper.style.transition = "none";
-        wrapper.style.transform = "translateX(0px) rotate(0deg)";
+        wrapper.style.transform = "";
         wrapper.style.opacity = "1";
         stampRight.style.opacity = 0;
         stampLeft.style.opacity = 0;
@@ -1191,7 +1214,6 @@
       document.getElementById("cardCounterText").innerText = `Word ${currentCardIndex + 1} of ${total}`;
       document.getElementById("cardStepBar").style.width = `${((currentCardIndex + 1) / total) * 100}%`;
 
-      // Revision Round & Queue Badges
       const roundBadge = document.getElementById("revisionRoundBadge");
       const queueBadge = document.getElementById("revisionQueueCounter");
       if (revisionRound > 1) {
